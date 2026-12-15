@@ -62,6 +62,24 @@ function switchLanguage() {
     >
       {{ chinese ? "English" : "中文" }}
     </button>
+    <a
+      class="site-control site-control-text site-control-link"
+      href="https://one.songhai.site/"
+      :aria-label="chinese ? 'Frankie One 账号中心' : 'Frankie One account'"
+      title="Frankie One"
+    >
+      One<span class="external-link-mark" aria-hidden="true">↗</span>
+    </a>
+    <a
+      class="site-control site-control-text site-control-link"
+      href="https://github.com/SonghaiFan"
+      target="_blank"
+      rel="noopener noreferrer"
+      :aria-label="chinese ? 'GitHub 主页' : 'GitHub profile'"
+      title="GitHub"
+    >
+      GitHub<span class="external-link-mark" aria-hidden="true">↗</span>
+    </a>
     <a class="site-control site-home-link" :href="`${homeOrigin}/?lang=${chinese ? 'zh' : 'en'}`" :aria-label="chinese ? '返回主页' : 'Back to home'" :title="chinese ? '返回主页' : 'Back to home'">
       <img src="/images/dialog-avatar.png" width="32" height="32" alt="" />
     </a>
@@ -87,7 +105,11 @@ function switchLanguage() {
 .site-control:focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: 2px; }
 .site-home-link { width: 44px; height: 44px; }
 .site-home-link img { display: block; width: 32px; height: 32px; object-fit: contain; }
-.site-control-text { width: auto; height: 44px; border-radius: 0; font: 500 14px/1 "Helvetica Neue", Helvetica, Arial, sans-serif; text-decoration: none; }
+.site-control-text { width: auto; height: 44px; border-radius: 0; font: 500 14px/1 "Helvetica Neue", Helvetica, Arial, sans-serif; text-decoration: none; white-space: nowrap; }
 .site-control-text:hover { background: transparent; color: var(--site-header-accent); }
-@media (prefers-reduced-motion: reduce) { .site-control { transition: none; } }
+.site-control-link { display: inline-flex; align-items: center; gap: 0.25em; }
+.external-link-mark { color: var(--vp-c-text-3); font-size: 12px; line-height: 1; transform: translateY(-0.12em); transition: color var(--songhai-motion-fast) ease; }
+.site-control-link:hover .external-link-mark { color: inherit; }
+@media (max-width: 520px) { .site-controls { gap: 14px; } }
+@media (prefers-reduced-motion: reduce) { .site-control, .external-link-mark { transition: none; } }
 </style>

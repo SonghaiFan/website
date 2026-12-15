@@ -145,10 +145,12 @@ button {
   font-weight: 500;
   line-height: 1;
   text-decoration: none;
+  white-space: nowrap;
   transition: color var(--fast);
 }
 .site-header [hidden] { display: none; }
-.site-header nav .journal-link {
+.site-header nav .journal-link,
+.site-header nav .nav-external {
   display: inline-flex;
   align-items: center;
   gap: 0.25em;
@@ -1616,6 +1618,11 @@ button.cv-link {
   .site-header {
     --site-header-gap: 18px;
     height: var(--site-header-height);
+  }
+  @media (max-width: 520px) {
+    .site-header {
+      --site-header-gap: 13px;
+    }
   }
   .stage {
     min-height: calc(100vh - var(--site-header-height));
