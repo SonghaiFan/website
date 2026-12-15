@@ -21,6 +21,7 @@ const sendButton = form.querySelector('.send-button');
 const suggestionButtons = document.querySelectorAll('.suggestions button');
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const introVideo = document.querySelector('.opening-video');
+const exitVideo = document.querySelector('.exit-video');
 const cvUrl = '/assets/Songhai_Fan_Resume_2026.pdf';
 const blogOrigin = document.querySelector('meta[name="songhai-blog-origin"]')?.content || 'https://blog.songhai.site';
 const blogUrl = (url) => url.replace(/^https:\/\/blog\.songhai\.site(?=\/|$)/, blogOrigin);
@@ -41,7 +42,6 @@ const translatedAttributes = ['aria-label', 'placeholder', 'prompt'].flatMap((at
 const uiText = (english, chinese) => language === 'zh' ? chinese : english;
 
 function applyLanguage(next, remember = false) {
-  if (remember) finishIntro();
   language = next === 'zh' ? 'zh' : 'en';
   const chinese = language === 'zh';
   document.documentElement.lang = chinese ? 'zh-CN' : 'en';
@@ -75,46 +75,25 @@ function applyLanguage(next, remember = false) {
   }
 }
 
-
-function playIntroVideo() {
-  if (!introVideo || reduceMotion.matches || stage.classList.contains('has-conversation')) return;
-  introVideo.closest('.opening-media')?.classList.remove('is-hidden');
-  if (introVideo.ended) introVideo.currentTime = 0;
-  introVideo.play().catch(stopIntroVideo);
-}
-
-// Pausing alone leaves a frozen frame on screen, so stopping always hides it too.
-function stopIntroVideo() {
-  if (!introVideo) return;
-  introVideo.pause();
-  introVideo.closest('.opening-media')?.classList.remove('is-playing');
-  introVideo.closest('.opening-media')?.classList.add('is-hidden');
-}
-
-let introTimer;
-function finishIntro() {
-  clearTimeout(introTimer);
+// The welcome clip ends on the pointing pose. The still and the first
+// frame of the exit clip share that pose, so waiting needs no playback.
+function stopPortrait() {
   document.documentElement.classList.remove('intro-active');
-  stopIntroVideo();
+  introVideo.pause();
+  exitVideo.pause();
 }
 
-function startFirstIntro(replay = false) {
-  let seen = false;
-  try { seen = localStorage.getItem('frank-intro-seen') === '1'; } catch {}
-  if ((!replay && seen) || reduceMotion.matches) return;
-  finishIntro();
-  if (introVideo) introVideo.currentTime = 0;
-  // Commit the cleared animation state before replaying the introduction.
-  void opening.offsetWidth;
-  try { localStorage.setItem('frank-intro-seen', '1'); } catch {}
+function playWelcome() {
+  if (reduceMotion.matches) return;
   document.documentElement.classList.add('intro-active');
-  introTimer = setTimeout(playIntroVideo, 120);
+  const finish = () => document.documentElement.classList.remove('intro-active');
+  introVideo.addEventListener('ended', finish, { once: true });
+  introVideo.play().catch(finish);
 }
-introVideo?.addEventListener('playing', () => {
-  introVideo.closest('.opening-media')?.classList.add('is-playing');
+
+reduceMotion.addEventListener('change', () => {
+  if (reduceMotion.matches) stopPortrait();
 });
-introVideo?.addEventListener('ended', finishIntro);
-reduceMotion.addEventListener('change', (event) => { if (event.matches) finishIntro(); });
 
 // ── Pretext-style flowing Pool of Text & Variable Typographic Portrait ──
 // Two-phase DOM-free text layout inspired by Cheng Lou's Pretext & Danqi's Pool of Text:
@@ -677,7 +656,8 @@ function setupAsciiBackdrop(video) {
   const draw = (now, force = false) => {
     cancelAnimationFrame(rafId);
     rafId = 0;
-    const isVideoPlaying = !chatting && !video.paused && !video.ended && video.videoWidth > 0 && !reduceMotion.matches;
+    const clip = chatting ? exitVideo : video;
+    const isVideoPlaying = !clip.paused && !clip.ended && clip.readyState >= 2 && !reduceMotion.matches;
     if (force || trackUntil) readSurfaces();
     if (now >= trackUntil) trackUntil = 0;
     const moving = !reduceMotion.matches && advanceWater(now);
@@ -685,9 +665,13 @@ function setupAsciiBackdrop(video) {
     // Update smooth portrait/video luminance buffer
     let settling = false;
     if (isVideoPlaying) {
-      sampleInto(video, video.videoWidth, video.videoHeight, videoDark);
+      sampleInto(clip, clip.videoWidth, clip.videoHeight, videoDark);
     }
-    const source = chatting ? null : isVideoPlaying ? videoDark : staticReady ? staticDark : null;
+    // Keep the pointing pose while the exit clip buffers, never after it ends.
+    const showStill = staticReady && (chatting
+      ? !clip.paused && !clip.ended && !clip.error && clip.currentTime === 0
+      : clip.paused || clip.ended || clip.error);
+    const source = isVideoPlaying ? videoDark : showStill ? staticDark : null;
     if (source && smoothDark.length === source.length) {
       const lerp = force || reduceMotion.matches ? 1 : isVideoPlaying ? 0.45 : 0.24;
       for (let i = 0; i < smoothDark.length; i += 1) {
@@ -853,23 +837,6 @@ function setupAsciiBackdrop(video) {
   }, { passive: true });
   document.addEventListener('pointerleave', () => { lastPointer = null; });
 
-  // Clicking on the bottom-right typographic portrait replays the live waving video
-  window.addEventListener('click', (event) => {
-    if (stage.classList.contains('has-conversation') || reduceMotion.matches) return;
-    if (event.target.closest('a, button, input, textarea, dialog, form')) return;
-    const { clientX: x, clientY: y } = event;
-    if (
-      x >= mediaRect.left &&
-      x <= mediaRect.left + mediaRect.width &&
-      y >= mediaRect.top &&
-      y <= mediaRect.top + mediaRect.height
-    ) {
-      video.currentTime = 0;
-      playIntroVideo();
-      start();
-    }
-  });
-
   // Re-prepare & re-flow the entire text pool in the new language immediately on EN <-> ZH toggle
   document.addEventListener('songhai:language', () => {
     requestAnimationFrame(() => {
@@ -879,9 +846,12 @@ function setupAsciiBackdrop(video) {
   });
 
   portrait?.addEventListener('load', bakeStatic);
-  video.addEventListener('play', start);
-  video.addEventListener('playing', start);
-  video.addEventListener('ended', start);
+  for (const clip of [video, exitVideo]) {
+    clip.addEventListener('playing', start);
+    clip.addEventListener('pause', start);
+    clip.addEventListener('ended', start);
+    clip.addEventListener('error', start);
+  }
   window.addEventListener('resize', resize, { passive: true });
 
   const trackUI = () => {
@@ -928,9 +898,6 @@ function setupAsciiBackdrop(video) {
   resize();
   start();
 }
-
-setupAsciiBackdrop(introVideo);
-
 
 function rememberAiTurn(message, answer) {
   aiHistory.push(
@@ -1452,9 +1419,13 @@ function closeLetter() {
 }
 
 function startConversation() {
-  finishIntro();
+  if (stage.classList.contains('has-conversation')) return;
+  stopPortrait();
   stage.classList.add('has-conversation');
-  stopIntroVideo();
+  if (!reduceMotion.matches) {
+    exitVideo.currentTime = 0;
+    exitVideo.play().catch(() => { /* The conversation remains usable without video. */ });
+  }
   opening.inert = true;
   opening.setAttribute('aria-hidden', 'true');
   resetButton.hidden = false;
@@ -1606,7 +1577,7 @@ document.querySelectorAll('[data-prompt]').forEach((button) => {
 });
 
 function resetHome() {
-  finishIntro();
+  stopPortrait();
   activeRequest?.abort();
   activeRequest = undefined;
   setBusy(false);
@@ -1627,7 +1598,6 @@ document.querySelector('.wordmark').addEventListener('click', (event) => {
   event.preventDefault();
   resetHome();
   window.scrollTo({ top: 0, behavior: 'instant' });
-  startFirstIntro(true);
 });
 
 languageToggle.addEventListener('click', () => applyLanguage(language === 'en' ? 'zh' : 'en', true));
@@ -1635,4 +1605,5 @@ let savedLanguage;
 try { savedLanguage = localStorage.getItem('frank-language'); } catch {}
 applyLanguage(new URLSearchParams(location.search).get('lang') || savedLanguage || 'en');
 
-startFirstIntro();
+playWelcome();
+setupAsciiBackdrop(introVideo);
