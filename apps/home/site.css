@@ -128,45 +128,53 @@ button {
 .wordmark-dot {
   color: var(--accent);
 }
-.site-header nav {
+.site-header nav,
+.header-actions {
   display: flex;
   align-items: center;
+}
+.site-header nav {
+  margin-left: auto;
   gap: var(--site-header-gap);
 }
+.header-actions::before {
+  content: "";
+  height: 18px;
+  width: 1px;
+  background: var(--line);
+  margin: 0 12px 0 var(--site-header-gap);
+}
 .site-header nav a,
-.reset-button {
+.header-actions button {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  gap: 6px;
   height: 44px;
   border: 0;
   padding: 0;
   background: none;
+  color: var(--ink);
   font-size: var(--text-sm);
   font-weight: 500;
-  line-height: 1;
   text-decoration: none;
-  white-space: nowrap;
   transition: color var(--fast);
 }
+.header-actions button { width: 40px; }
 .site-header [hidden] { display: none; }
-.site-header nav .journal-link,
-.site-header nav .nav-external {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25em;
+.site-header svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
 }
-.external-link-mark {
-  color: var(--ink-3);
-  font-size: var(--text-xs);
-  line-height: 1;
-  transform: translateY(-0.12em);
-  transition: color var(--fast);
-}
+.header-actions svg { width: 20px; height: 20px; }
 .site-header nav a:hover,
-.reset-button:hover {
-  color: var(--accent);
-}
-.site-header nav a:hover .external-link-mark { color: inherit; }
+.header-actions button:enabled:hover { color: var(--accent); }
+.header-actions button:disabled { color: var(--ink-3); cursor: default; }
 .stage {
   width: min(100% - 5rem, 1180px);
   min-height: calc(100vh - var(--site-header-height));
@@ -1600,6 +1608,18 @@ button.cv-link {
     transform: rotate(1turn);
   }
 }
+.user-line span, .assistant-copy, .assistant-small, .email-receipt p {
+  animation-name: bubble-land;
+  animation-duration: var(--slow);
+  animation-fill-mode: both;
+  animation-timing-function: ease-out;
+}
+@keyframes bubble-land {
+  from { opacity: 0; transform: translateY(19px) scale(0.97); }
+  52% { opacity: 1; transform: translateY(-3px); }
+  78% { transform: translateY(1px); }
+  to { opacity: 1; transform: none; }
+}
 @keyframes rise {
   from {
     opacity: 0;
@@ -1619,10 +1639,11 @@ button.cv-link {
     --site-header-gap: 18px;
     height: var(--site-header-height);
   }
-  @media (max-width: 520px) {
-    .site-header {
-      --site-header-gap: 13px;
-    }
+  @media (max-width: 540px) {
+    .site-header nav { gap: 0; }
+    .site-header nav a span { display: none; }
+    .site-header nav a, .header-actions button { width: clamp(36px, 11vw, 44px); }
+    .header-actions::before { margin: 0 6px; }
   }
   .stage {
     min-height: calc(100vh - var(--site-header-height));
@@ -1841,16 +1862,44 @@ html.intro-active body:has(.stage:not(.has-conversation)) :is(.opening-intro, .o
   }
 }
 
-/* Keep the canvas in place while the portrait dissolves into the paper. */
+/* Full-viewport unified ASCII Art field: light ambient characters across the
+   paper wrap tightly around the real typography and controls, and deepen into
+   dark ink ASCII art where the bottom-right video/portrait lives. */
+.ascii-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  display: block;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity var(--slow) var(--ease);
+}
+body:has(.stage.has-conversation) .ascii-backdrop {
+  opacity: 0.68;
+}
+.opening {
+  z-index: 1;
+}
+/* .opening-media keeps its exact bottom-right geometry as the sampling anchor
+   for the unified ASCII canvas, while its raw media elements stay invisible. */
 .opening-media {
   opacity: 0;
   visibility: hidden;
-  transition: opacity 900ms ease, visibility 0s 900ms;
+  pointer-events: none;
 }
 .opening-media.is-playing:not(.is-hidden) {
-  opacity: 1;
-  visibility: visible;
-  transition-delay: 0s;
+  opacity: 0;
+  visibility: hidden;
+}
+.opening-portrait {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center bottom;
 }
 
 /* One shared text column for both languages and every screen size. */
